@@ -20,6 +20,9 @@
 #define COL_TEXT_SEC    lv_color_hex(0xA3AAB8)
 #define COL_TEXT_DIM    lv_color_hex(0x636B7A)
 
+// timer to revert back to home screen
+#define IDLE_RETURN_MS 600000UL
+
 static String fmtMs(uint32_t ms) {
     uint32_t s = ms / 1000;
     char buf[16];
@@ -1444,7 +1447,7 @@ void UiManager::update(const AppConfig& cfg, const SpotifyState& sp, bool artUpd
 
     if (_activeApp == ActiveApp::SPOTIFY) {
             if (_musicStoppedAtMs == 0) _musicStoppedAtMs = millis();
-            uint32_t timeoutMs = _userPinnedApp ? 600000UL : 120000UL;
+            uint32_t timeoutMs = _userPinnedApp ? IDLE_RETURN_MS : 120000UL;
             if (millis() - _musicStoppedAtMs > timeoutMs) {
                 _userPinnedApp = false;
                 setActiveApp(ActiveApp::CLOCK);
@@ -1457,10 +1460,16 @@ void UiManager::update(const AppConfig& cfg, const SpotifyState& sp, bool artUpd
     // 8.1 Auto-return from Flights / Rain / Home after 10 mins of no touch with countdown label
     uint32_t remSec = 0;
     if (_activeApp == ActiveApp::SPOTIFY && !musicActive && _musicStoppedAtMs > 0) {
-        uint32_t limit = _userPinnedApp ? 600000UL : 120000UL;
+        uint32_t limit = _userPinnedApp ? IDLE_RETURN_MS : 120000UL;
         if (millis() - _musicStoppedAtMs < limit) remSec = (limit - (millis() - _musicStoppedAtMs) + 999) / 1000;
     } else if ((_activeApp == ActiveApp::FLIGHTS || _activeApp == ActiveApp::RAIN) && _lastTouchMs > 0) {
-        if (millis() - _lastTouchMs < 600000UL) remSec = (600000UL - (millis() - _lastTouchMs) + 999) / 1000;
+        if (millis() - _lastTouchMs < IDLE_RETURN_MS) remSec = (IDLE_RETURN_MS - (millis() - _lastTouchMs) + 999) / 1000;
+    }
+
+    if ((_activeApp == ActiveApp::FLIGHTS || _activeApp == ActiveApp::RAIN) &&
+        _lastTouchMs > 0 && (millis() - _lastTouchMs >= IDLE_RETURN_MS )) {
+        _userPinnedApp = false;
+        setActiveApp(ActiveApp::CLOCK);
     }
 
     if (remSec > 0) {
